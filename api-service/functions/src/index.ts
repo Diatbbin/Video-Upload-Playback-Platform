@@ -4,7 +4,6 @@ import {Firestore} from "firebase-admin/firestore";
 import * as logger from "firebase-functions/logger";
 import {Storage} from "@google-cloud/storage";
 import {onCall} from "firebase-functions/https";
-import {Video} from "../../../shared/video";
 
 initializeApp();
 
@@ -15,6 +14,30 @@ const rawVideoBucketName = "raw-videos-db";
 const thumbnailBucketName = "thumbnails-db";
 
 const videoCollectionId = "videos";
+
+const allowedVideoExtensions = new Set([
+  "mp4", "mov", "webm", "avi", "wmv", "mkv",
+]);
+
+/**
+ * Normalizes a video extension and rejects anything outside the allowlist.
+ * @param {unknown} fileExtension Client-supplied extension.
+ * @return {string} Lowercase extension without a leading dot.
+ */
+function normalizeVideoExtension(fileExtension: unknown): string {
+  const normalized = typeof fileExtension === "string" ?
+    fileExtension.trim().toLowerCase() :
+    "";
+
+  if (!allowedVideoExtensions.has(normalized)) {
+    throw new functions.https.HttpsError(
+      "invalid-argument",
+      "Video file must be mp4, mov, webm, avi, wmv, or mkv"
+    );
+  }
+
+  return normalized;
+}
 
 export const createUser = functions.auth.user().onCreate((user) => {
   const userInfo = {
@@ -38,12 +61,13 @@ export const generateUploadUrl = onCall({maxInstances: 1}, async (request) => {
 
   const auth = request.auth;
   const data = request.data;
+  const fileExtension = normalizeVideoExtension(data.fileExtension);
   const title = String(data.title);
   const desc = String(data.description);
   const videoBucket = storage.bucket(rawVideoBucketName);
   const thumbnailBucket = storage.bucket(thumbnailBucketName);
 
-  const fileName = `${auth.uid}-${Date.now()}.${data.fileExtension}`;
+  const fileName = `${auth.uid}-${Date.now()}.${fileExtension}`;
   const thumbnailFileName =
       `${auth.uid}-${Date.now()}.${data.thumbnailFileExtension}`;
 
@@ -84,6 +108,6 @@ export const getVideos = onCall({maxInstances: 1}, async () => {
   return snapshot.docs.map((doc) => ({
     id: doc.id,
     ...doc.data(),
-  })) as Video[];
+  }));
 });
 
