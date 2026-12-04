@@ -5,6 +5,20 @@ import { useRouter } from "next/navigation";
 import { uploadVideo } from "../firebase/function";
 import styles from "./upload-page.module.css";
 
+const allowedVideoExtensions = new Set([
+    "mp4", "mov", "webm", "avi", "wmv", "mkv",
+]);
+
+const videoAccept = ".mp4,.mov,.webm,.avi,.wmv,.mkv";
+
+function videoExtension(file: File): string {
+    return file.name.split(".").pop()?.trim().toLowerCase() ?? "";
+}
+
+function isAllowedVideo(file: File): boolean {
+    return allowedVideoExtensions.has(videoExtension(file));
+}
+
 export default function UploadPage() {
     const router = useRouter()
     const [title, setTitle] = useState("");
@@ -57,6 +71,11 @@ export default function UploadPage() {
           
         if (!videoFile) {
             alert("Please select a video file.");
+            return;
+        }
+
+        if (!isAllowedVideo(videoFile)) {
+            alert("Video file must be mp4, mov, webm, avi, wmv, or mkv.");
             return;
         }
 
@@ -114,8 +133,17 @@ export default function UploadPage() {
                         key={`video-${fileInputsKey}`}
                         className={styles.input}
                         type="file"
-                        accept=".mov, video/quicktime, video/*"
-                        onChange={(e) => setVideoFile(e.target.files?.item(0) ?? null)}
+                        accept={videoAccept}
+                        onChange={(e) => {
+                            const file = e.target.files?.item(0) ?? null;
+                            if (file && !isAllowedVideo(file)) {
+                                alert("Video file must be mp4, mov, webm, avi, wmv, or mkv.");
+                                e.target.value = "";
+                                setVideoFile(null);
+                                return;
+                            }
+                            setVideoFile(file);
+                        }}
                         placeholder="Upload video file"
                         required
                     />
