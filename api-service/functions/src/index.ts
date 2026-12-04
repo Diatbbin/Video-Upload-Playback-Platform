@@ -5,6 +5,11 @@ import * as logger from "firebase-functions/logger";
 import {Storage} from "@google-cloud/storage";
 import {onCall} from "firebase-functions/https";
 import {Video} from "../../../shared/video";
+import {
+  signedWriteOptions,
+  UploadConstraintError,
+  validateUploadRequest,
+} from "./upload-constraints";
 
 initializeApp();
 
@@ -36,41 +41,60 @@ export const generateUploadUrl = onCall({maxInstances: 1}, async (request) => {
     );
   }
 
+  let upload;
+  try {
+    upload = validateUploadRequest(request.data);
+  } catch (error) {
+    const message = error instanceof UploadConstraintError ?
+      error.message :
+      "Invalid upload request.";
+    throw new functions.https.HttpsError("invalid-argument", message);
+  }
+
   const auth = request.auth;
-  const data = request.data;
-  const title = String(data.title);
-  const desc = String(data.description);
   const videoBucket = storage.bucket(rawVideoBucketName);
   const thumbnailBucket = storage.bucket(thumbnailBucketName);
-
-  const fileName = `${auth.uid}-${Date.now()}.${data.fileExtension}`;
+  const expiresAt = Date.now() + 60 * 1000;
+  const fileName = `${auth.uid}-${Date.now()}.${upload.videoExtension}`;
   const thumbnailFileName =
-      `${auth.uid}-${Date.now()}.${data.thumbnailFileExtension}`;
+      `${auth.uid}-${Date.now()}.${upload.thumbnailExtension}`;
 
   const videoId = fileName.split(".")[0];
 
   await firestore.collection(videoCollectionId).doc(videoId).set({
     id: videoId,
     uid: auth.uid,
-    title: title,
-    description: desc,
+    title: upload.title,
+    description: upload.description,
     thumbnailFilename: thumbnailFileName,
   }, {merge: true});
 
-  const [url] = await videoBucket.file(fileName).getSignedUrl({
-    version: "v4",
-    action: "write",
-    expires: Date.now() + 60 * 1000,
-  });
+  const [url] = await videoBucket.file(fileName).getSignedUrl(
+    signedWriteOptions(
+      upload.videoContentType,
+      upload.videoContentLengthRange,
+      expiresAt,
+    ),
+  );
 
   const [thumbnailUrl] =
-    await thumbnailBucket.file(thumbnailFileName).getSignedUrl({
-      version: "v4",
-      action: "write",
-      expires: Date.now() + 60 * 1000,
-    });
+    await thumbnailBucket.file(thumbnailFileName).getSignedUrl(
+      signedWriteOptions(
+        upload.thumbnailContentType,
+        upload.thumbnailContentLengthRange,
+        expiresAt,
+      ),
+    );
 
-  return {url, fileName, thumbnailUrl};
+  return {
+    url,
+    fileName,
+    thumbnailUrl,
+    videoContentType: upload.videoContentType,
+    thumbnailContentType: upload.thumbnailContentType,
+    videoContentLengthRange: upload.videoContentLengthRange,
+    thumbnailContentLengthRange: upload.thumbnailContentLengthRange,
+  };
 });
 
 export const getVideos = onCall({maxInstances: 1}, async () => {

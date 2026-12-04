@@ -3,6 +3,10 @@
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { uploadVideo } from "../firebase/function";
+import {
+    MAX_DESCRIPTION_LENGTH,
+    MAX_TITLE_LENGTH,
+} from "../../../api-service/functions/src/upload-constraints";
 import styles from "./upload-page.module.css";
 
 export default function UploadPage() {
@@ -76,6 +80,7 @@ export default function UploadPage() {
                         value={title}
                         onChange={(e) => setTitle(e.target.value)}
                         placeholder="Enter title"
+                        maxLength={MAX_TITLE_LENGTH}
                         required
                     />
                 </label>
@@ -87,6 +92,7 @@ export default function UploadPage() {
                         value={description}
                         onChange={(e) => setDescription(e.target.value)}
                         placeholder="Enter video description"
+                        maxLength={MAX_DESCRIPTION_LENGTH}
                         required
                     />
                 </label>
@@ -97,14 +103,15 @@ export default function UploadPage() {
                         key={`thumbnail-${fileInputsKey}`}
                         className={styles.input}
                         type="file"
-                        accept="image/*"
+                        accept=".jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif"
                         onChange={(e) => setThumbnailFile(e.target.files?.item(0) ?? null)}
                         placeholder="Upload thumbnail image"
                         required
                     />
 
                     <span className={styles.fileName}>
-                        Selected thumbnail: {thumbnailFile?.name ?? "No thumbnail selected"}
+                        JPG, PNG, WEBP, or GIF, up to 5 MB.
+                        Selected: {thumbnailFile?.name ?? "none"}
                     </span>
                 </label>
 
@@ -114,14 +121,15 @@ export default function UploadPage() {
                         key={`video-${fileInputsKey}`}
                         className={styles.input}
                         type="file"
-                        accept=".mov, video/quicktime, video/*"
+                        accept=".mp4,.mov,.webm,video/mp4,video/quicktime,video/webm"
                         onChange={(e) => setVideoFile(e.target.files?.item(0) ?? null)}
                         placeholder="Upload video file"
                         required
                     />
 
                     <span className={styles.fileName}>
-                        Selected video: {videoFile?.name ?? "No video selected"}
+                        MP4, MOV, or WEBM, between 1 MB and 500 MB.
+                        Selected: {videoFile?.name ?? "none"}
                     </span>
                 </label>
 
