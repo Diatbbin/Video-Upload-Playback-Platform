@@ -7,7 +7,8 @@ A full-stack video upload and playback demo: users sign in with Google, upload r
 
 Hosted on **Google Cloud** (Cloud Run, GCS, Pub/Sub) with **Firebase** for Auth, Firestore, and Cloud Functions
 
----
+## Architecture
+<img width="1245" height="778" alt="Screenshot_92" src="https://github.com/user-attachments/assets/5084c581-6b53-49cb-bd1a-33fe94083faa" />
 
 ## Home page
 
